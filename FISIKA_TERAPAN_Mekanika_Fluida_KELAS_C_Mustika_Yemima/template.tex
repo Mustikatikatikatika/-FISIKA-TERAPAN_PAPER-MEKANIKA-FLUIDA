@@ -1,0 +1,844 @@
+\documentclass[preprints,article,accept,moreauthors]{Definitions/mdpi}% ================================================================
+% LAPORAN FISIKA TERAPAN - REACTION SPRINKLER
+% Berbasis pola susunan file contoh MDPI yang diberikan.
+% Gunakan proyek Overleaf MDPI yang sudah memiliki Definitions/mdpi.cls.
+% Berkas pendamping: model_sprinkler.py, uji_sprinkler.m,
+% dan folder hasil_simulasi/.
+% ================================================================
+
+
+
+% Kelas MDPI sudah memuat sebagian besar paket umum, termasuk
+% amsmath, amssymb, graphicx, xcolor, enumitem, dan hyperref.
+% Jangan memuat hyperref lagi karena dapat menimbulkan option clash.
+\usepackage[indonesian]{babel}
+\usepackage{bm}
+\usepackage{amsmath,amssymb} % kompatibilitas; paket juga tersedia pada kelas MDPI
+\usepackage{longtable}
+\usepackage{booktabs} % kompatibilitas dengan tabel bergaya MDPI
+\usepackage{tabularx}
+\usepackage{listings}
+\usepackage{enumitem} % kompatibilitas template
+\usepackage{float} % mendukung penempatan gambar [H]
+
+\lstdefinestyle{pythonstyle}{
+    language=Python,
+    basicstyle=\ttfamily\scriptsize,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    stepnumber=1,
+    numbersep=8pt,
+    backgroundcolor=\color{gray!5},
+    frame=single,
+    breaklines=true,
+    showstringspaces=false,
+    tabsize=4,
+    captionpos=b
+}
+\lstdefinestyle{matlabstyle}{
+    language=Matlab,
+    basicstyle=\ttfamily\scriptsize,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    stepnumber=1,
+    numbersep=8pt,
+    backgroundcolor=\color{gray!5},
+    frame=single,
+    breaklines=true,
+    showstringspaces=false,
+    tabsize=4,
+    captionpos=b
+}
+\lstset{style=pythonstyle}
+
+% ================================================================
+% METADATA ARTIKEL - GANTI DENGAN IDENTITAS KELOMPOK
+% ================================================================
+\Title{Pemodelan Numerik Pengaruh Tekanan Masuk dan Diameter Nozzle terhadap Karakteristik Aliran dan Torsi Reaksi pada Whirling Sprinkler}
+
+\Author{Mustika $^{1}$, Yemima Ayudhya Christania $^{1}$}
+\AuthorNames{Mustika and Yemima Ayudhya Christania}
+\address{$^{1}$ Departemen Teknik Instrumentasi, Fakultas Vokasi, Institut Teknologi Sepuluh Nopember, Surabaya, Indonesia}
+
+\abstract{Whirling sprinkler merupakan salah satu jenis penyiram tanaman yang menghasilkan gerak rotasi akibat torsi reaksi dari air yang keluar melalui nozzle. Fenomena ini memperlihatkan hubungan antara mekanika fluida dan gerak rotasi, terutama melalui perubahan tekanan, kecepatan semburan, debit, laju aliran massa, serta momentum sudut aliran. Penelitian ini bertujuan membangun model matematis untuk menganalisis pengaruh tekanan masuk dan diameter nozzle terhadap karakteristik hidraulik dan torsi reaksi pada sprinkler dua lengan. Model disusun menggunakan persamaan Bernoulli, persamaan kontinuitas, laju aliran massa, dan persamaan momentum sudut pada volume kendali. Torsi reaksi yang diperoleh kemudian dihubungkan dengan persamaan dinamika rotasi sebagai keluaran sekunder untuk memperkirakan perubahan kecepatan sudut terhadap waktu. Simulasi numerik dilakukan menggunakan Python dengan metode Runge--Kutta orde empat dan dibandingkan dengan solusi analitik. MATLAB disiapkan sebagai perangkat uji pembanding, sedangkan Gnuplot digunakan untuk visualisasi data. Variasi tekanan yang dikaji adalah 70, 140, dan 210 kPa, sedangkan variasi diameter nozzle adalah 2,4, 2,8, dan 3,2 mm. Hasil awal model menunjukkan bahwa kenaikan tekanan meningkatkan kecepatan semburan, debit total, dan torsi reaksi. Pada parameter dasar yang diasumsikan, tekanan 140 kPa dan diameter nozzle 2,8 mm menghasilkan kecepatan jet sekitar 15,91 m/s, debit total sekitar 0,668 m3 per jam, torsi reaksi awal sekitar 0,427 N m, dan kecepatan rotasi tunak sekitar 63,57 rpm. Nilai tersebut merupakan keluaran simulasi berdasarkan parameter asumsi, bukan hasil pengukuran langsung pada produk sprinkler.}
+
+\keyword{mekanika fluida; reaction sprinkler; whirling sprinkler; persamaan Bernoulli; kontinuitas; momentum sudut; simulasi numerik}
+
+\begin{document}
+\nolinenumbers
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.60\textwidth]
+    {images/gambar ilustrasi.jpg}
+
+    \caption{Sistem penyiraman tanaman menggunakan
+    reaction sprinkler.}
+
+    \label{fig:reaction-sprinkler}
+\end{figure}
+
+
+\section{Pendahuluan}
+% ================================================================
+
+\subsection{Latar Belakang}
+
+Sistem penyiraman tanaman merupakan salah satu penerapan teknologi irigasi yang memanfaatkan aliran air untuk mendistribusikan air ke area pertanian maupun taman. Salah satu perangkat yang banyak digunakan adalah sprinkler, yaitu alat yang mengubah aliran air bertekanan menjadi pancaran melalui satu atau beberapa nozzle. Pada jenis sprinkler tertentu, kepala penyiram dapat berputar sehingga air didistribusikan ke area yang lebih luas.
+
+Salah satu jenis sprinkler yang menarik untuk dikaji dari sudut pandang fisika adalah \textit{reaction sprinkler} atau \textit{whirling sprinkler}. Berbeda dari \textit{impact sprinkler} yang menggunakan tumbukan semburan terhadap lengan pemukul, reaction sprinkler berputar karena torsi reaksi yang muncul ketika air meninggalkan nozzle. Buku ajar \textit{Irigasi dan Drainase} menjelaskan bahwa whirling sprinkler umumnya memiliki dua atau tiga lengan dengan nozzle pada ujungnya. Buku tersebut menyebutkan rentang tekanan operasi sekitar 70--210 kPa, kecepatan putaran sekitar 60 rpm, dan debit hingga 1 m$^3$/jam sebagai karakteristik umum perangkat tersebut [1].
+
+Fenomena tersebut dapat dijelaskan melalui mekanika fluida. Tekanan air di dalam saluran berubah menjadi energi kinetik ketika air melewati nozzle. Kecepatan dan debit semburan menentukan laju aliran massa, sedangkan arah keluarnya air menentukan komponen momentum yang menghasilkan torsi terhadap sumbu rotasi. Oleh karena itu, perubahan tekanan dan diameter nozzle diperkirakan memengaruhi karakteristik aliran sekaligus kemampuan sprinkler menghasilkan putaran.
+
+Kajian mengenai sprinkler berputar juga telah dilakukan melalui pendekatan numerik dan eksperimen. Liu dkk. mengkaji desain saluran aliran pada rotary sprinkler dengan menggunakan simulasi numerik dan pengujian hidraulik. Penelitian tersebut mengevaluasi kecepatan rata-rata pada outlet serta gaya penggerak rotasi sebagai indikator performa hidraulik [2]. Wang dkk. menggunakan computational fluid dynamics untuk menganalisis pengaruh parameter desain spray sprinkler terhadap debit dan kecepatan lintasan awal semburan [3]. Kedua penelitian tersebut menunjukkan bahwa karakteristik saluran dan nozzle merupakan variabel penting dalam analisis hidraulik sprinkler, meskipun konfigurasi penggerak pada setiap jenis sprinkler dapat berbeda.
+
+Berdasarkan fenomena tersebut, penelitian ini menyusun model sederhana reaction sprinkler dua lengan untuk mempelajari hubungan tekanan masuk, diameter nozzle, kecepatan semburan, debit, momentum sudut, dan torsi reaksi. Pendekatan komputasi dipilih agar variasi parameter dapat diuji secara terkontrol tanpa memerlukan pembuatan perangkat keras. Model difokuskan pada mekanika fluida, sedangkan dinamika rotasi digunakan untuk menerjemahkan torsi aliran menjadi respons kecepatan sudut sprinkler.
+
+\subsection{Identifikasi Masalah}
+
+Berdasarkan latar belakang tersebut, permasalahan yang dikaji dalam penelitian ini meliputi:
+\begin{enumerate}[label=\arabic*.]
+    \item Tekanan air yang masuk ke sprinkler menentukan energi yang tersedia untuk membentuk semburan pada nozzle.
+    \item Diameter nozzle memengaruhi luas penampang dan debit air yang keluar.
+    \item Laju aliran massa dan arah semburan menentukan perubahan momentum sudut air.
+    \item Perubahan momentum sudut menghasilkan torsi reaksi yang menggerakkan kepala sprinkler.
+    \item Hambatan rotasi pada poros memengaruhi hubungan antara torsi reaksi dan kecepatan putaran keadaan tunak.
+\end{enumerate}
+
+\subsection{Rumusan Masalah}
+
+Rumusan masalah dalam penelitian ini adalah:
+\begin{enumerate}[label=\arabic*.]
+    \item Bagaimana pengaruh tekanan air masuk terhadap kecepatan semburan, debit, dan laju aliran massa pada nozzle sprinkler?
+    \item Bagaimana perubahan diameter nozzle memengaruhi debit dan momentum aliran air yang keluar?
+    \item Bagaimana momentum sudut aliran air menghasilkan torsi reaksi pada sprinkler?
+    \item Bagaimana variasi tekanan dan diameter nozzle memengaruhi respons kecepatan sudut sprinkler berdasarkan model matematis?
+\end{enumerate}
+
+\subsection{Tujuan Penelitian}
+
+Penelitian ini bertujuan untuk:
+\begin{enumerate}[label=\arabic*.]
+    \item Menurunkan hubungan antara tekanan masuk, kecepatan semburan, dan debit air menggunakan persamaan Bernoulli dan kontinuitas.
+    \item Menghitung laju aliran massa dan momentum sudut air yang keluar dari nozzle.
+    \item Mengembangkan persamaan torsi reaksi berdasarkan neraca momentum sudut.
+    \item Menyusun model numerik untuk mengamati pengaruh tekanan dan diameter nozzle terhadap karakteristik hidraulik serta kecepatan putar sprinkler.
+    \item Memeriksa konsistensi hasil numerik Python menggunakan solusi analitik dan program MATLAB.
+\end{enumerate}
+
+\subsection{Batasan Penelitian}
+
+Penelitian ini dibatasi pada model matematis sprinkler dua lengan dengan dua nozzle identik. Air dianggap inkompresibel dan memiliki massa jenis konstan. Tekanan yang digunakan merupakan beda tekanan efektif antara bagian sebelum nozzle dan tekanan atmosfer pada outlet. Kehilangan energi dirangkum dalam koefisien debit dan koefisien kecepatan. Aliran diasumsikan tunak-kuasi, distribusi debit pada kedua nozzle seragam, dan momentum sudut aliran masuk pada pusat poros diabaikan. Hambatan rotasi dimodelkan sebagai redaman viskos linear. Model tidak menghitung aliran tiga dimensi secara rinci, fragmentasi jet menjadi tetesan, distribusi air pada permukaan tanah, maupun interaksi semprotan dengan angin.
+
+% ================================================================
+\section{Dasar Penelitian}
+% ================================================================
+
+\subsection{Reaction Sprinkler dan Prinsip Kerjanya}
+
+Reaction sprinkler merupakan sprinkler yang menghasilkan gerak putar akibat torsi reaksi dari air yang meninggalkan nozzle [1]. Perangkat yang dikaji dalam penelitian ini terdiri atas saluran masuk di bagian tengah, dua lengan yang memanjang secara radial, dan nozzle pada ujung setiap lengan. Kedua nozzle diarahkan dengan komponen kecepatan tangensial ke belakang relatif terhadap arah putaran yang dihasilkan.
+
+Ketika air keluar, momentum sudut dibawa oleh aliran menuju lingkungan. Berdasarkan hukum kekekalan momentum sudut, perubahan momentum sudut fluida berkaitan dengan torsi eksternal pada fluida. Sprinkler menerima torsi reaksi dengan arah berlawanan terhadap perubahan momentum sudut aliran tersebut. Torsi inilah yang menyebabkan kepala sprinkler mengalami percepatan sudut.
+
+Jenis sprinkler perlu dibedakan berdasarkan mekanisme penggeraknya. Pada impact sprinkler, gerakan rotasi berasal dari tumbukan semburan air dengan mekanisme pemukul. Pada gear-driven sprinkler, aliran air menggerakkan turbin dan roda gigi. Pada reaction sprinkler, gaya penggerak berasal dari reaksi aliran air yang keluar dari nozzle [1]. Penelitian ini hanya membahas mekanisme ketiga.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\textwidth]
+    {images/prinsip kerja.jpg}
+
+    \caption{Mekanisme keluarnya air melalui nozzle
+    dan arah putaran pada reaction sprinkler.}
+
+    \label{fig:prinsip-kerja-sprinkler}
+\end{figure}
+
+Berdasarkan Gambar~\ref{fig:prinsip-kerja-sprinkler},
+air yang keluar dari nozzle membawa momentum
+dalam arah tangensial ke belakang. Sebagai
+reaksinya, sprinkler memperoleh torsi dengan
+arah berlawanan terhadap arah semburan air.
+Besarnya torsi dipengaruhi oleh laju aliran massa,
+kecepatan semburan, jarak nozzle terhadap sumbu
+rotasi, serta sudut keluarnya air.
+
+Fenomena tersebut menjadi dasar dalam penerapan
+persamaan momentum sudut untuk menentukan
+besarnya torsi reaksi yang bekerja pada sprinkler.
+
+\subsection{Tekanan dan Sifat Aliran Fluida}
+
+Tekanan merupakan gaya normal yang bekerja pada suatu luas permukaan. Secara matematis tekanan dinyatakan sebagai:
+\begin{equation}
+    P=\frac{F}{A},
+    \label{eq:pressure}
+\end{equation}
+
+dengan $P$ adalah tekanan (Pa), $F$ adalah gaya normal (N), dan $A$ adalah luas bidang (m$^2$). Pada sistem sprinkler, beda tekanan antara saluran sebelum nozzle dan udara luar menjadi sumber energi untuk mempercepat air.
+
+Air pada kondisi temperatur ruang dapat diperlakukan sebagai fluida inkompresibel untuk model awal. Massa jenis air pada temperatur sekitar 20 $^\circ$C digunakan sebesar 998,2 kg/m$^3$ [4]. Viskositas dinamis digunakan untuk menghitung bilangan Reynolds sebagai indikator karakteristik aliran.
+
+\subsection{Persamaan Bernoulli}
+
+Persamaan Bernoulli menyatakan keseimbangan energi mekanik sepanjang garis arus untuk aliran tunak, inkompresibel, dan dengan pengaruh kehilangan energi yang diabaikan atau direpresentasikan secara terpisah. Bentuk umumnya adalah:
+\begin{equation}
+    P_1+\frac{1}{2}\rho v_1^2+\rho gz_1
+    =P_2+\frac{1}{2}\rho v_2^2+\rho gz_2.
+    \label{eq:bernoulli}
+\end{equation}
+
+Untuk analisis nozzle, perbedaan elevasi dianggap kecil, kecepatan pada bagian hulu dianggap jauh lebih rendah daripada kecepatan keluar, dan tekanan di outlet sama dengan tekanan atmosfer. Dengan demikian:
+\begin{equation}
+    \Delta P=\frac{1}{2}\rho v_{\mathrm{ideal}}^2.
+    \label{eq:bernoulli_simplified}
+\end{equation}
+
+Kecepatan ideal aliran keluar menjadi:
+\begin{equation}
+    v_{\mathrm{ideal}}=\sqrt{\frac{2\Delta P}{\rho}}.
+    \label{eq:ideal_velocity}
+\end{equation}
+
+Pada nozzle nyata, kehilangan energi menyebabkan kecepatan aktual berbeda dari kecepatan ideal. Perbedaan tersebut direpresentasikan dengan koefisien kecepatan $C_v$:
+\begin{equation}
+    v_j=C_v\sqrt{\frac{2\Delta P}{\rho}}.
+    \label{eq:jet_velocity}
+\end{equation}
+
+Nilai $C_v$ tidak berdimensi dan perlu diperoleh dari karakterisasi nozzle atau sumber teknis yang sesuai. Dalam simulasi awal, nilai tersebut ditetapkan sebagai parameter asumsi.
+
+\subsection{Persamaan Kontinuitas dan Debit}
+
+Persamaan kontinuitas menyatakan kekekalan massa dalam aliran. Untuk aliran tunak inkompresibel, debit volumetrik pada satu penampang dapat ditulis:
+\begin{equation}
+    Q=Av,
+    \label{eq:continuity}
+\end{equation}
+
+dengan $Q$ adalah debit (m$^3$/s), $A$ adalah luas penampang (m$^2$), dan $v$ adalah kecepatan rata-rata (m/s). Untuk nozzle berbentuk lingkaran:
+\begin{equation}
+    A=\frac{\pi d^2}{4}.
+    \label{eq:nozzle_area}
+\end{equation}
+
+Debit aktual pada satu nozzle dapat dinyatakan menggunakan koefisien debit $C_d$:
+\begin{equation}
+    Q_j=C_d A\sqrt{\frac{2\Delta P}{\rho}}.
+    \label{eq:one_nozzle_flow}
+\end{equation}
+
+Karena terdapat $n$ nozzle identik dengan pembagian debit yang seragam, debit total adalah:
+\begin{equation}
+    Q=nC_d\frac{\pi d^2}{4}\sqrt{\frac{2\Delta P}{\rho}}.
+    \label{eq:total_flow}
+\end{equation}
+
+Koefisien debit $C_d$ dan koefisien kecepatan $C_v$ menggambarkan aspek karakteristik nozzle yang berbeda. Nilai keduanya harus ditentukan secara konsisten untuk nozzle yang dianalisis; nilai asumsi yang dipakai pada simulasi tidak boleh dianggap sebagai hasil pengukuran.
+
+\subsection{Laju Aliran Massa dan Fluks Momentum}
+
+Laju aliran massa merupakan massa fluida yang melewati penampang setiap satuan waktu. Hubungannya dengan debit volumetrik adalah:
+\begin{equation}
+    \dot{m}=\rho Q.
+    \label{eq:mass_flow}
+\end{equation}
+
+Fluks momentum linier aliran pada arah tertentu berhubungan dengan hasil kali laju aliran massa dan komponen kecepatan pada arah tersebut. Untuk satu aliran keluar, komponen momentum per satuan waktu dapat dinyatakan sebagai $\dot{m}\vec{v}$. Pada sprinkler, arah aliran keluar tidak radial murni, melainkan memiliki komponen tangensial yang berperan dalam pembentukan momentum sudut.
+
+\subsection{Persamaan Momentum Sudut}
+
+Untuk suatu volume kendali yang melingkupi bagian kepala sprinkler, neraca momentum sudut terhadap sumbu vertikal dapat dituliskan:
+\begin{equation}
+    \sum M_z=
+    \sum_{\mathrm{keluar}}\dot{m}(\vec{r}\times\vec{v})_z
+    -\sum_{\mathrm{masuk}}\dot{m}(\vec{r}\times\vec{v})_z.
+    \label{eq:angular_momentum_cv}
+\end{equation}
+
+Persamaan ini menyatakan bahwa jumlah momen eksternal pada fluida sama dengan laju bersih aliran momentum sudut yang melewati permukaan volume kendali. Untuk inlet yang berada sangat dekat dengan sumbu rotasi, lengan momennya kecil sehingga kontribusi momentum sudut aliran masuk dapat diabaikan sebagai pendekatan awal. Prinsip neraca momentum sudut merupakan dasar untuk menganalisis torsi yang dihasilkan oleh aliran pada sistem sprinkler [4,5].
+
+\subsection{Bilangan Reynolds}
+
+Bilangan Reynolds digunakan untuk membandingkan pengaruh inersia aliran terhadap pengaruh viskositas. Untuk aliran di dalam nozzle, bilangan Reynolds dapat diperkirakan dengan:
+\begin{equation}
+    Re=\frac{\rho v_jd}{\mu},
+    \label{eq:reynolds}
+\end{equation}
+
+dengan $\mu$ adalah viskositas dinamis fluida (Pa s). Bilangan Reynolds membantu menjelaskan mengapa pengaruh viskositas dan kehilangan energi perlu direpresentasikan melalui koefisien nozzle. Nilai Reynolds dalam model ini merupakan indikator aliran pada nozzle, bukan model lengkap turbulensi tiga dimensi.
+
+\subsection{Penelitian Terdahulu dan Posisi Penelitian}
+
+Liu dkk. merancang saluran aliran pada rotary sprinkler dan melakukan simulasi numerik serta eksperimen hidraulik pada tekanan rendah. Variabel yang dipelajari mencakup geometri saluran, kecepatan rata-rata outlet, dan gaya penggerak rotasi [2]. Penelitian tersebut relevan karena menghubungkan karakteristik aliran internal dengan kemampuan sprinkler berputar.
+
+Wang dkk. menggunakan pendekatan computational fluid dynamics dan particle image velocimetry untuk mengkaji kinerja hidraulik spray sprinkler. Penelitian tersebut menganalisis debit, kecepatan awal semburan, dan pengaruh parameter geometri terhadap karakteristik aliran [3]. Mekanisme penggerak spray sprinkler yang diteliti tidak harus sama dengan reaction sprinkler; oleh karena itu, penelitian ini menggunakan sumber tersebut sebagai pembanding metode analisis hidraulik, bukan sebagai data langsung untuk torsi reaction sprinkler.
+
+Buku ajar irigasi memberikan bukti bahwa whirling sprinkler merupakan perangkat nyata dengan karakteristik operasi tertentu [1]. Sementara itu, buku mekanika fluida digunakan sebagai landasan persamaan Bernoulli, kontinuitas, dan momentum [4]. Berdasarkan sumber-sumber tersebut, penelitian ini menyusun model tereduksi yang menghubungkan tekanan nozzle dan diameter nozzle dengan debit, momentum sudut, serta torsi reaksi. Model ini berbeda dari simulasi CFD penuh karena tidak menyelesaikan distribusi kecepatan tiga dimensi di dalam saluran. Jenkins membahas fenomena reverse sprinkler, yaitu konfigurasi ketika air masuk ke lengan sprinkler, sehingga susunan alirannya berbeda dari reaction sprinkler yang mengeluarkan air. Sumber tersebut digunakan hanya sebagai pengingat bahwa pemilihan volume kendali dan arah momentum harus dinyatakan dengan cermat, bukan sebagai sumber parameter atau model langsung untuk sistem yang dikaji [5].
+
+% ================================================================
+\section{Pemodelan Matematika}
+% ================================================================
+
+\subsection{Konfigurasi Sistem dan Diagram Model}
+
+Sistem yang dimodelkan terdiri atas saluran masuk di pusat sprinkler, dua lengan identik, dan dua nozzle dengan radius yang sama terhadap sumbu rotasi. Setiap nozzle mengeluarkan air dengan laju aliran massa yang sama. Komponen kecepatan tangensial relatif air diarahkan ke belakang sehingga kedua nozzle menghasilkan torsi reaksi dengan arah putaran yang sama.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=1.0,>=stealth]
+    \draw[gray!75,line width=3pt] (0,0)--(-2.25,0);
+    \draw[gray!75,line width=3pt] (0,0)--(2.25,0);
+    \fill[black] (0,0) circle (2.5pt);
+    \fill[teal!80!black] (-2.25,0) circle (3pt);
+    \fill[teal!80!black] (2.25,0) circle (3pt);
+    \draw[->,blue,thick] (-2.25,0)--(-2.25,1.05) node[above] {$\vec{v}_{j,1}$};
+    \draw[->,blue,thick] (2.25,0)--(2.25,-1.05) node[below] {$\vec{v}_{j,2}$};
+    \draw[<->,dashed] (0,-0.42)--(2.25,-0.42) node[midway,below] {$R$};
+    \draw[->,red,thick] (0.9,0.35) arc[start angle=25,end angle=135,radius=0.95];
+    \node[red] at (0.85,1.15) {$\omega$};
+    \node[above right] at (0,0.12) {Inlet};
+    \node[above] at (-2.25,0.15) {Nozzle 1};
+    \node[above] at (2.25,0.15) {Nozzle 2};
+    \node[below] at (0,-1.52) {Tampak atas; skema tidak berskala};
+\end{tikzpicture}
+\caption{Skema konseptual sprinkler dua lengan. Kedua nozzle diarahkan dengan komponen tangensial ke belakang relatif terhadap arah putaran.}
+\label{fig:schematic}
+\end{figure}
+
+\subsection{Asumsi Pemodelan}
+
+Untuk memperoleh model matematis yang dapat diselesaikan secara numerik, digunakan asumsi berikut:
+\begin{enumerate}[label=\arabic*.]
+    \item Air dianggap inkompresibel dengan massa jenis dan viskositas konstan.
+    \item Kedua nozzle mempunyai diameter, koefisien debit, dan koefisien kecepatan yang sama.
+    \item Debit total terbagi sama besar pada kedua nozzle.
+    \item Beda tekanan efektif pada kedua nozzle dianggap sama dan konstan pada setiap skenario.
+    \item Kecepatan aliran pada saluran pusat dianggap kecil dibandingkan kecepatan keluar nozzle.
+    \item Tekanan statis pada outlet nozzle sama dengan tekanan atmosfer.
+    \item Inlet berada dekat sumbu rotasi sehingga momentum sudut aliran masuk diabaikan.
+    \item Kepala sprinkler dianggap benda tegar dengan momen inersia konstan.
+    \item Hambatan poros dimodelkan sebagai torsi redaman viskos linear sebesar $b\omega$.
+    \item Pengaruh hambatan udara, perubahan tekanan sepanjang pipa, dan interaksi antarsemburan tidak dimasukkan.
+\end{enumerate}
+
+\subsection{Pemodelan Kecepatan Semburan}
+
+Dari Persamaan~\eqref{eq:jet_velocity}, kecepatan semburan relatif terhadap nozzle adalah:
+\begin{equation}
+    v_j=C_v\sqrt{\frac{2\Delta P}{\rho}}.
+    \label{eq:model_vj}
+\end{equation}
+
+Beda tekanan $\Delta P$ pada persamaan ini adalah tekanan efektif yang tersedia tepat sebelum nozzle dikurangi tekanan atmosfer di outlet. Jika tekanan pompa diukur jauh di hulu, kehilangan tekanan pada pipa dan sambungan harus diperhitungkan sebelum nilai tersebut digunakan sebagai $\Delta P$.
+
+\subsection{Pemodelan Debit dan Laju Aliran Massa}
+
+Luas satu nozzle adalah:
+\begin{equation}
+    A=\frac{\pi d^2}{4}.
+\end{equation}
+
+Debit total dua nozzle adalah:
+\begin{equation}
+    Q=nC_dA\sqrt{\frac{2\Delta P}{\rho}}.
+    \label{eq:model_Q}
+\end{equation}
+
+Laju aliran massa total kemudian diperoleh dari:
+\begin{equation}
+    \dot{m}=\rho Q.
+    \label{eq:model_mdot}
+\end{equation}
+
+Persamaan~\eqref{eq:model_vj}--\eqref{eq:model_mdot} menunjukkan bahwa tekanan memengaruhi kecepatan semburan dan debit, sedangkan diameter nozzle memengaruhi luas penampang dan debit. Pada tekanan tetap, kecepatan ideal menurut model Bernoulli tidak berubah ketika diameter nozzle diubah, tetapi debit berubah sebanding dengan kuadrat diameter.
+
+\subsection{Penurunan Torsi Reaksi Berdasarkan Momentum Sudut}
+
+Sprinkler berputar dengan kecepatan sudut $\omega$. Kecepatan tangensial ujung lengan adalah:
+\begin{equation}
+    v_{\mathrm{arm}}=R\omega.
+    \label{eq:arm_velocity}
+\end{equation}
+
+Sudut $\beta$ didefinisikan sebagai sudut antara arah semburan relatif dan arah tangensial ke belakang. Dengan demikian, komponen tangensial kecepatan relatif air adalah $v_j\cos\beta$. Kecepatan tangensial absolut air setelah keluar dari nozzle menjadi:
+\begin{equation}
+    v_{\theta}=R\omega-v_j\cos\beta.
+    \label{eq:absolute_tangential}
+\end{equation}
+
+Karena kedua nozzle identik dan mempunyai radius yang sama, laju aliran massa total adalah $\dot{m}$. Fluks momentum sudut air keluar terhadap sumbu rotasi dapat dituliskan:
+\begin{equation}
+    \dot{H}_{z,\mathrm{keluar}}=\dot{m}Rv_{\theta}.
+    \label{eq:angular_flux}
+\end{equation}
+
+Dengan mengabaikan momentum sudut aliran masuk pada pusat, torsi yang bekerja pada fluida mengikuti neraca momentum sudut. Torsi reaksi yang diterima sprinkler mempunyai tanda berlawanan, sehingga:
+\begin{equation}
+    T_{\mathrm{jet}}=-\dot{m}Rv_{\theta}.
+\end{equation}
+
+Substitusi Persamaan~\eqref{eq:absolute_tangential} menghasilkan:
+\begin{equation}
+    \boxed{T_{\mathrm{jet}}=\dot{m}R\left(v_j\cos\beta-R\omega\right)}.
+    \label{eq:reaction_torque}
+\end{equation}
+
+Pada saat awal ketika sprinkler belum berputar ($\omega=0$), torsi reaksi awal adalah:
+\begin{equation}
+    T_0=\dot{m}Rv_j\cos\beta.
+    \label{eq:initial_torque}
+\end{equation}
+
+Persamaan ini menunjukkan hubungan langsung antara laju aliran massa, kecepatan semburan, radius lengan, dan sudut nozzle terhadap torsi reaksi.
+
+\subsection{Hubungan Torsi dengan Gerak Rotasi}
+
+Untuk memperoleh perubahan kecepatan sudut terhadap waktu, torsi reaksi fluida dihubungkan dengan hukum II Newton untuk gerak rotasi:
+\begin{equation}
+    \sum T_z=I\frac{d\omega}{dt}.
+\end{equation}
+
+Torsi hambat poros diasumsikan sebanding dengan kecepatan sudut:
+\begin{equation}
+    T_f=b\omega,
+    \label{eq:friction}
+\end{equation}
+
+dengan $b$ adalah koefisien hambatan rotasi viskos. Torsi bersih pada kepala sprinkler adalah $T_{\mathrm{jet}}-T_f$. Dengan demikian:
+\begin{equation}
+    I\frac{d\omega}{dt}
+    =\dot{m}R(v_j\cos\beta-R\omega)-b\omega.
+    \label{eq:ode_full}
+\end{equation}
+
+Persamaan tersebut dapat disusun menjadi:
+\begin{equation}
+    \boxed{I\frac{d\omega}{dt}
+    + (\dot{m}R^2+b)\omega
+    =\dot{m}Rv_j\cos\beta.}
+    \label{eq:ode}
+\end{equation}
+
+Pada keadaan tunak, percepatan sudut sama dengan nol. Kecepatan sudut tunak diperoleh dengan:
+\begin{equation}
+    \boxed{\omega_{ss}=\frac{\dot{m}Rv_j\cos\beta}{\dot{m}R^2+b}.}
+    \label{eq:steady}
+\end{equation}
+
+Konstanta waktu sistem adalah:
+\begin{equation}
+    \tau=\frac{I}{\dot{m}R^2+b}.
+    \label{eq:tau}
+\end{equation}
+
+Untuk kondisi awal diam, $\omega(0)=0$, solusi analitik Persamaan~\eqref{eq:ode} adalah:
+\begin{equation}
+    \boxed{\omega(t)=\omega_{ss}\left(1-e^{-t/\tau}\right).}
+    \label{eq:analytic_solution}
+\end{equation}
+
+Persamaan rotasi berfungsi sebagai keluaran lanjutan dari model fluida. Fokus utama analisis tetap pada pengaruh tekanan, diameter nozzle, debit, dan momentum aliran terhadap torsi reaksi.
+
+\subsection{Pemeriksaan Dimensi dan Satuan}
+
+Konsistensi satuan digunakan untuk memeriksa kebenaran bentuk persamaan.
+\begin{table}[H]
+\caption{Pemeriksaan dimensi persamaan utama.}
+\label{tab:dimension}
+\centering
+\begin{tabularx}{\textwidth}{@{}lXX@{}}
+\toprule
+\textbf{Besaran} & \textbf{Bentuk dimensi} & \textbf{Satuan SI} \\
+\midrule
+Kecepatan semburan & $\sqrt{\mathrm{Pa}/(\mathrm{kg\,m^{-3}})}$ & m/s \\
+Debit & $A v$ & m$^3$/s \\
+Laju aliran massa & $\rho Q$ & kg/s \\
+Fluks momentum sudut & $\dot m R v$ & kg m$^2$/s$^2$ \\
+Torsi reaksi & $\dot m R v$ & N m \\
+Torsi redaman & $b\omega$ & N m \\
+Percepatan sudut & $T/I$ & rad/s$^2$ \\
+Konstanta waktu & $I/(\dot mR^2+b)$ & s \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Parameter Simulasi}
+
+Parameter dibedakan menjadi data acuan literatur, sifat fluida, dan asumsi geometri atau mekanis. Rentang tekanan 70--210 kPa berasal dari karakteristik umum whirling sprinkler yang disajikan pada sumber [1]. Nilai diameter nozzle, radius lengan, sudut nozzle, koefisien nozzle, momen inersia, dan koefisien redaman merupakan asumsi model awal yang perlu diganti apabila data produk atau hasil pengukuran tersedia.
+
+\begin{table}[H]
+\caption{Parameter dasar yang digunakan dalam simulasi.}
+\label{tab:parameters}
+\centering
+\begin{tabularx}{\textwidth}{@{}lclX@{}}
+\toprule
+\textbf{Parameter} & \textbf{Simbol} & \textbf{Nilai} & \textbf{Status} \\
+\midrule
+Massa jenis air & $\rho$ & 998,2 kg/m$^3$ & Sifat air, sekitar 20 $^\circ$C \\
+Viskositas dinamis & $\mu$ & $1,002\times10^{-3}$ Pa s & Sifat air, sekitar 20 $^\circ$C \\
+Jumlah nozzle & $n$ & 2 & Konfigurasi model \\
+Tekanan dasar & $\Delta P$ & 140 kPa & Di dalam rentang sumber [1] \\
+Diameter nozzle & $d$ & 2,8 mm & Asumsi geometri \\
+Radius lengan & $R$ & 0,15 m & Asumsi geometri \\
+Sudut nozzle & $\beta$ & 15$^\circ$ & Asumsi geometri \\
+Koefisien debit & $C_d$ & 0,90 & Asumsi awal \\
+Koefisien kecepatan & $C_v$ & 0,95 & Asumsi awal \\
+Momen inersia & $I$ & 0,010 kg m$^2$ & Asumsi mekanis \\
+Koefisien redaman & $b$ & 0,060 N m s/rad & Asumsi mekanis \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Koefisien $C_d$ dan $C_v$ digunakan untuk merepresentasikan karakteristik nozzle yang tidak dimodelkan secara rinci. Nilainya bukan hasil identifikasi eksperimental. Demikian pula, nilai $b$ tidak diklaim sebagai koefisien bantalan produk tertentu. Untuk validasi terhadap perangkat nyata, seluruh parameter geometri dan hambatan rotasi perlu diukur atau diperoleh dari data teknis produk.
+
+\subsection{Skenario Pengujian Numerik}
+
+Pengujian dilakukan dengan mengubah satu parameter pada satu waktu, sementara parameter lain dipertahankan tetap. Skenario pertama mengubah tekanan pada diameter nozzle dasar. Skenario kedua mengubah diameter nozzle pada tekanan dasar.
+
+\begin{table}[H]
+\caption{Skenario variasi parameter.}
+\label{tab:scenarios}
+\centering
+\begin{tabular}{@{}cll@{}}
+\toprule
+\textbf{Skenario} & \textbf{Parameter divariasikan} & \textbf{Nilai} \\
+\midrule
+A & Tekanan efektif nozzle & 70; 140; 210 kPa \\
+B & Diameter nozzle & 2,4; 2,8; 3,2 mm \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Pada skenario A, diameter nozzle dipertahankan 2,8 mm. Pada skenario B, tekanan dipertahankan 140 kPa. Pemisahan variasi ini dilakukan agar pengaruh masing-masing parameter dapat dianalisis secara terkontrol.
+
+\subsection{Metode Penyelesaian Numerik dan Verifikasi}
+
+Persamaan diferensial pada Persamaan~\eqref{eq:ode} diselesaikan menggunakan metode Runge--Kutta orde empat (RK4). Metode tersebut dipilih karena mempunyai ketelitian yang baik untuk integrasi numerik persamaan diferensial biasa dengan langkah waktu tetap. Langkah waktu awal yang digunakan adalah 0,001 s dan interval simulasi 1 s.
+
+Hasil RK4 dibandingkan dengan solusi analitik pada Persamaan~\eqref{eq:analytic_solution}. Galat maksimum dihitung menggunakan:
+\begin{equation}
+    E_{\max}=\max_i\left|\omega_{\mathrm{RK4},i}-\omega_{\mathrm{analitik},i}\right|.
+    \label{eq:error}
+\end{equation}
+
+Verifikasi numerik tersebut memeriksa implementasi penyelesaian ODE. Verifikasi ini tidak sama dengan validasi eksperimen. Validasi fisik membutuhkan data terukur dari sprinkler yang sama, termasuk tekanan efektif nozzle, debit, diameter, radius lengan, dan kecepatan putar.
+
+% ================================================================
+\section{Simulasi}
+% ================================================================
+
+\subsection{Implementasi Python}
+
+Program Python digunakan untuk menghitung kecepatan semburan, debit total, laju aliran massa, bilangan Reynolds, torsi reaksi awal, kecepatan sudut tunak, dan respons putaran terhadap waktu. Integrasi persamaan diferensial dilakukan dengan metode RK4. Program juga melakukan variasi tekanan dan diameter nozzle, menyimpan hasil dalam format CSV, serta menghasilkan grafik.
+
+Kode utama disimpan dalam berkas \texttt{model\_sprinkler.py}. Apabila berkas tersebut diunggah bersama dokumen utama ke Overleaf, kode dapat ditampilkan dengan perintah berikut.
+
+\IfFileExists{model_sprinkler.py}{
+\lstinputlisting[style=pythonstyle,caption={Program Python untuk pemodelan numerik reaction sprinkler},label={lst:python}]{model_sprinkler.py}
+}{
+\noindent\textit{Berkas model\_sprinkler.py belum ditemukan. Unggah berkas tersebut ke direktori utama proyek Overleaf untuk menampilkan kode.}}
+
+
+\subsection{Pengujiam Menggunakan MATLAB}
+
+
+Selain menggunakan Python, pengujian model
+matematis juga dilakukan menggunakan MATLAB
+untuk mengamati respons sistem berdasarkan
+persamaan diferensial yang telah diturunkan.
+
+Simulasi MATLAB digunakan sebagai pengujian
+pembanding untuk mengetahui perubahan
+karakteristik kecepatan sudut sprinkler terhadap
+waktu. Hasil simulasi tersebut ditampilkan
+pada Gambar~\ref{fig:matlab-result}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]
+    {images/grafik matlab.pdf}
+
+    \caption{Hasil simulasi respons kecepatan sudut
+    reaction sprinkler menggunakan MATLAB.}
+
+    \label{fig:matlab-result}
+\end{figure}
+
+
+% ================================================================
+
+\section{Hasil dan Pembahasan}
+
+Bagian ini membahas hasil perhitungan dan simulasi berdasarkan model mekanika fluida yang telah disusun. Analisis difokuskan pada pengaruh beda tekanan efektif di depan nozzle terhadap kecepatan semburan, debit, laju aliran massa, bilangan Reynolds, dan momentum aliran. Pengaruh diameter nozzle juga dianalisis untuk mengetahui perubahan kapasitas aliran pada tekanan yang tetap. Torsi reaksi dan kecepatan rotasi dibahas sebagai akibat lanjutan dari perubahan momentum sudut air, bukan sebagai variabel utama penelitian.
+
+Seluruh nilai yang disajikan merupakan keluaran model numerik berdasarkan parameter yang tercantum pada Tabel~\ref{tab:parameters}. Oleh karena sebagian koefisien dan geometri masih berupa asumsi, hasil ini perlu dipahami sebagai prediksi model tereduksi dan belum sebagai hasil pengukuran langsung pada sebuah produk sprinkler.
+
+% ================================================================
+\subsection{Hasil Simulasi pada Kondisi Dasar}
+
+Simulasi kondisi dasar dilakukan sebagai acuan untuk membandingkan hasil ketika tekanan dan diameter nozzle divariasikan. Pada kondisi ini, beda tekanan efektif tepat sebelum nozzle ditetapkan sebesar 140 kPa. Sprinkler dimodelkan memiliki dua nozzle identik dengan diameter masing-masing 2,8 mm. Jarak setiap nozzle dari sumbu rotasi atau radius lengan ditetapkan sebesar 0,15 m. Sifat fluida menggunakan massa jenis air sebesar 998,2 kg/m$^3$ dan viskositas dinamis sebesar $1,002\times10^{-3}$ Pa s. Koefisien debit, koefisien kecepatan, dan parameter mekanis menggunakan nilai asumsi pada Tabel~\ref{tab:parameters}.
+
+\begin{table}[H]
+\caption{Hasil perhitungan model pada kondisi dasar.}
+\label{tab:baseline}
+\centering
+\small
+\begin{tabular}{@{}l r l@{}}
+\toprule
+\textbf{Besaran} & \textbf{Hasil} & \textbf{Satuan} \\
+\midrule
+Kecepatan ideal & 16,7483 & m/s \\
+Kecepatan jet model & 15,9109 & m/s \\
+Debit total & 0,6683 & m$^3$/jam \\
+Laju aliran massa & 0,18530 & kg/s \\
+Bilangan Reynolds nozzle & 44.381 & -- \\
+Fluks momentum tangensial awal & 2,8478 & N \\
+Torsi reaksi awal & 0,42716 & N m \\
+Kecepatan sudut tunak & 6,65685 & rad/s \\
+Kecepatan rotasi tunak & 63,568 & rpm \\
+Konstanta waktu & 0,15584 & s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Berdasarkan Tabel~\ref{tab:baseline}, beda tekanan efektif sebesar 140 kPa menghasilkan kecepatan ideal sebesar 16,7483 m/s. Nilai ini merupakan kecepatan teoritis yang diperoleh dengan menganggap energi tekanan berubah menjadi energi kinetik tanpa kehilangan energi pada nozzle. Setelah pengaruh karakteristik nozzle dimasukkan melalui koefisien kecepatan $C_v=0,95$, kecepatan jet model menjadi 15,9109 m/s. Dengan demikian, kecepatan jet yang digunakan dalam perhitungan momentum lebih rendah daripada kecepatan ideal karena model mengakomodasi kehilangan energi melalui koefisien tersebut.
+
+Dengan luas penampang nozzle yang dihitung dari diameter 2,8 mm, dua nozzle, dan koefisien debit $C_d=0,90$, debit total yang diperoleh sebesar 0,6683 m$^3$/jam. Nilai ini setara dengan sekitar $1,856\times10^{-4}$ m$^3$/s. Setelah dikalikan dengan massa jenis air, diperoleh laju aliran massa sebesar 0,18530 kg/s. Artinya, berdasarkan model, sekitar 0,18530 kg air meninggalkan kedua nozzle setiap detik. Besaran debit dan laju aliran massa ini penting karena tekanan tidak hanya meningkatkan kecepatan air, tetapi juga memengaruhi jumlah air yang dikeluarkan per satuan waktu.
+
+Bilangan Reynolds pada kondisi dasar sebesar 44.381. Nilai tersebut diperoleh dengan menggunakan diameter nozzle sebagai panjang karakteristik, kecepatan jet sebagai kecepatan karakteristik, serta viskositas dinamis air pada temperatur acuan. Bilangan Reynolds yang relatif besar menunjukkan bahwa pengaruh inersia lebih dominan dibandingkan pengaruh viskositas pada aliran di dalam nozzle. Akan tetapi, nilai Reynolds saja tidak memberikan distribusi turbulensi secara rinci dan tidak menggantikan simulasi aliran tiga dimensi.
+
+Dari sisi momentum, fluks momentum tangensial awal diperoleh sebesar 2,8478 N. Besaran ini menyatakan laju aliran momentum pada arah tangensial yang dibawa air ketika meninggalkan nozzle. Dengan radius lengan 0,15 m, besaran tersebut menghasilkan torsi reaksi awal sebesar 0,42716 N m. Torsi ini selanjutnya digunakan pada persamaan dinamika rotasi dan menghasilkan kecepatan sudut tunak sebesar 6,65685 rad/s atau 63,568 rpm. Dengan demikian, kondisi dasar memperlihatkan hubungan berurutan dari tekanan, kecepatan semburan, debit, laju aliran massa, momentum tangensial, hingga torsi reaksi.
+
+% ================================================================
+\subsection{Pengaruh Tekanan Efektif terhadap Karakteristik Aliran}
+
+Pengujian variasi tekanan dilakukan untuk mengetahui perubahan karakteristik hidraulik ketika tekanan efektif pada nozzle dinaikkan, sementara geometri nozzle dipertahankan tetap. Tekanan divariasikan menjadi 70, 140, dan 210 kPa, sedangkan diameter nozzle tetap 2,8 mm. Jumlah nozzle, radius lengan, sifat air, serta koefisien debit dan koefisien kecepatan tidak diubah. Dengan pengaturan tersebut, perubahan hasil terutama dapat dikaitkan dengan perubahan beda tekanan efektif.
+
+Hasil perhitungan hidraulik disajikan pada Tabel~\ref{tab:pressure_hydraulic}. Sementara itu, hasil perhitungan momentum tangensial dan keluaran rotasi disajikan pada Tabel~\ref{tab:pressure_momentum}.
+
+\begin{table}[H]
+\caption{Hasil variasi tekanan terhadap karakteristik hidraulik nozzle.}
+\label{tab:pressure_hydraulic}
+\centering
+\small
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+\textbf{$\Delta P$ (kPa)} & \textbf{$v_j$ (m/s)} & \textbf{$Q$ (m$^3$/jam)} & \textbf{$\dot{m}$ (kg/s)} & \textbf{$Re$} \\
+\midrule
+70  & 11,2507 & 0,4725 & 0,13102 & 31.382 \\
+140 & 15,9109 & 0,6683 & 0,18530 & 44.381 \\
+210 & 19,4868 & 0,8185 & 0,22694 & 54.356 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\caption{Hasil variasi tekanan terhadap momentum tangensial dan keluaran rotasi.}
+\label{tab:pressure_momentum}
+\centering
+\small
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+\textbf{$\Delta P$ (kPa)} & \textbf{$\dot{m}v_j\cos\beta$ (N)} & \textbf{$T_0$ (N m)} & \textbf{$n_{ss}$ (rpm)} \\
+\midrule
+70  & 1,4239 & 0,21358 & 32,401 \\
+140 & 2,8478 & 0,42716 & 63,568 \\
+210 & 4,2716 & 0,64075 & 93,980 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Pengaruh Tekanan terhadap Kecepatan Semburan}
+
+Hasil pada Tabel~\ref{tab:pressure_hydraulic} menunjukkan bahwa kenaikan tekanan efektif dari 70 kPa menjadi 210 kPa meningkatkan kecepatan jet dari 11,2507 m/s menjadi 19,4868 m/s. Dengan kata lain, ketika tekanan dinaikkan tiga kali, kecepatan jet meningkat sekitar 73,2\%. Kenaikan ini tidak bersifat tiga kali lipat karena hubungan Bernoulli pada model menghasilkan kecepatan yang sebanding dengan akar kuadrat beda tekanan, bukan sebanding secara langsung dengan tekanan.
+
+Pada tekanan 70 kPa, energi tekanan yang tersedia untuk mempercepat air relatif lebih kecil sehingga kecepatan keluar nozzle juga lebih rendah. Ketika tekanan dinaikkan menjadi 140 kPa, energi yang tersedia bertambah dan kecepatan jet meningkat menjadi 15,9109 m/s. Pada tekanan tertinggi, yaitu 210 kPa, kecepatan jet mencapai 19,4868 m/s. Kecenderungan ini sesuai dengan Persamaan~\eqref{eq:model_vj}, selama massa jenis air dan koefisien kecepatan dipertahankan konstan.
+
+Perbedaan antara kecepatan ideal dan kecepatan jet model juga perlu diperhatikan. Kecepatan ideal dihitung dari beda tekanan tanpa memperhitungkan kehilangan energi, sedangkan kecepatan jet model telah dikalikan dengan koefisien kecepatan. Oleh karena itu, kurva kecepatan pada hasil simulasi merepresentasikan kecepatan keluar yang telah dikoreksi dengan koefisien nozzle yang diasumsikan. Nilai koefisien tersebut perlu dikalibrasi apabila hasil hendak digunakan untuk mewakili perangkat nyata tertentu.
+
+\subsubsection{Pengaruh Tekanan terhadap Debit dan Laju Aliran Massa}
+
+Selain meningkatkan kecepatan jet, peningkatan tekanan juga menaikkan debit total. Pada tekanan 70 kPa, debit yang diperoleh sebesar 0,4725 m$^3$/jam. Pada tekanan 140 kPa, debit meningkat menjadi 0,6683 m$^3$/jam, sedangkan pada tekanan 210 kPa debit mencapai 0,8185 m$^3$/jam. Dari tekanan terendah ke tekanan tertinggi, debit meningkat sekitar 73,2\%.
+
+Karena diameter nozzle, jumlah nozzle, dan koefisien debit dipertahankan tetap, perubahan debit pada skenario ini terutama disebabkan oleh perubahan kecepatan ideal akibat tekanan. Hal tersebut sesuai dengan persamaan kontinuitas yang menghubungkan debit dengan luas penampang dan kecepatan aliran. Pada geometri yang sama, peningkatan kecepatan aliran akan meningkatkan volume air yang melewati nozzle setiap satuan waktu.
+
+Laju aliran massa mengikuti kecenderungan yang sama. Nilainya meningkat dari 0,13102 kg/s pada tekanan 70 kPa menjadi 0,18530 kg/s pada 140 kPa dan 0,22694 kg/s pada 210 kPa. Kenaikan laju aliran massa berarti semakin banyak massa air yang keluar dari sprinkler setiap detik. Dengan demikian, peningkatan tekanan memberikan dua pengaruh sekaligus terhadap aliran keluar, yaitu meningkatkan kecepatan semburan dan menambah jumlah massa air yang dialirkan per satuan waktu.
+
+\subsubsection{Pengaruh Tekanan terhadap Bilangan Reynolds}
+
+Bilangan Reynolds meningkat dari sekitar 31.382 pada tekanan 70 kPa menjadi 44.381 pada 140 kPa dan 54.356 pada 210 kPa. Diameter nozzle, massa jenis, dan viskositas dinamis dipertahankan konstan, sehingga perubahan bilangan Reynolds terutama berasal dari peningkatan kecepatan jet. Semakin tinggi tekanan, semakin tinggi pula bilangan Reynolds yang diperoleh.
+
+Hasil ini menunjukkan bahwa rasio pengaruh inersia terhadap pengaruh viskositas semakin besar pada tekanan yang lebih tinggi. Dalam konteks aliran internal nozzle, kondisi tersebut konsisten dengan karakteristik aliran ber-Reynolds tinggi. Namun, hasil ini tidak dapat digunakan untuk menyimpulkan seluruh struktur turbulensi di dalam sprinkler karena model tidak menyelesaikan medan kecepatan tiga dimensi, distribusi tekanan lokal, maupun pencampuran aliran. Bilangan Reynolds pada penelitian ini digunakan sebagai indikator karakteristik aliran berdasarkan diameter nozzle.
+
+\subsubsection{Visualisasi Hasil Simulasi Menggunakan MATLAB}
+
+MATLAB digunakan sebagai perangkat uji pembanding untuk menampilkan hubungan tekanan dengan besaran aliran dan respons rotasi. Gambar~\ref{fig:matlab-result} memuat empat grafik. Dua grafik pada bagian bawah secara langsung menunjukkan karakteristik mekanika fluida, yaitu hubungan tekanan dengan kecepatan jet dan hubungan tekanan dengan debit total. Dua grafik pada bagian atas menunjukkan dampak lanjutan aliran terhadap kecepatan putaran sprinkler.
+
+\begin{figure}[H]
+    \centering
+    \IfFileExists{images/grafik_matlab_terpisah.png}{
+        \includegraphics[width=0.98\textwidth,height=0.78\textheight,keepaspectratio]{images/grafik_matlab_terpisah.png}
+    }{
+        \fbox{\parbox[c][5cm][c]{0.88\textwidth}{\centering Tempatkan grafik MATLAB di sini.\newline Nama berkas: \texttt{images/grafik\_matlab\_terpisah.png}}}
+    }
+    \caption{Visualisasi hubungan tekanan, karakteristik aliran, dan respons rotasi reaction sprinkler.}
+    \label{fig:matlab-result}
+\end{figure}
+
+Pada grafik tekanan terhadap kecepatan jet, kenaikan tekanan dari 70 kPa menjadi 210 kPa diikuti kenaikan kecepatan dari sekitar 11,25 m/s menjadi 19,49 m/s. Kurva menunjukkan peningkatan yang tidak linier terhadap tekanan, sesuai dengan hubungan akar kuadrat pada persamaan Bernoulli. Sementara itu, grafik tekanan terhadap debit memperlihatkan kenaikan debit dari sekitar 0,4725 m$^3$/jam menjadi 0,8185 m$^3$/jam. Karena luas nozzle tetap, kenaikan debit terjadi akibat kenaikan kecepatan aliran yang melewati penampang nozzle.
+
+Dua grafik bagian atas menunjukkan bahwa peningkatan tekanan juga meningkatkan kecepatan sudut tunak. Nilai kecepatan putaran meningkat dari 32,401 rpm pada 70 kPa menjadi 63,568 rpm pada 140 kPa dan 93,980 rpm pada 210 kPa. Grafik respons terhadap waktu memperlihatkan bahwa kecepatan sudut dimulai dari nol, meningkat dengan cepat, kemudian mendekati nilai tunaknya. Kurva tidak menunjukkan osilasi atau overshoot karena model rotasi yang digunakan berupa persamaan diferensial orde satu dengan redaman linear. Pada tekanan yang lebih tinggi, nilai akhir putaran lebih besar karena torsi reaksi awal juga lebih besar.
+
+Dengan demikian, grafik MATLAB menghubungkan hasil hidraulik dengan akibat mekanisnya. Tekanan efektif merupakan variabel masukan, kecepatan jet dan debit merupakan keluaran hidraulik, sedangkan kecepatan sudut merupakan keluaran lanjutan yang timbul karena momentum aliran menghasilkan torsi reaksi.
+
+\subsubsection{Visualisasi Hasil Simulasi Menggunakan Python}
+
+Python digunakan untuk menguraikan pengaruh tekanan terhadap karakteristik aliran secara lebih rinci. Gambar \label{fig:python-result}terdiri atas empat grafik, yaitu tekanan terhadap kecepatan jet, tekanan terhadap bilangan Reynolds, tekanan terhadap fluks momentum tangensial, dan diameter nozzle terhadap debit total.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]
+    {images/grafik_python_terpisah.png}
+
+    \caption{Hasil simulasi karakteristik aliran
+    fluida menggunakan Python.}
+
+    \label{fig:python-result}
+\end{figure}
+
+Grafik pertama menunjukkan hubungan tekanan efektif dengan kecepatan jet. Kecenderungan kurva sama dengan hasil MATLAB, yaitu kecepatan bertambah ketika tekanan meningkat. Pada 70, 140, dan 210 kPa, kecepatan jet masing-masing adalah 11,2507; 15,9109; dan 19,4868 m/s. Kesamaan nilai dengan hasil perhitungan MATLAB menjadi pemeriksaan silang bahwa hubungan Bernoulli telah diterapkan secara konsisten pada kedua program.
+
+Grafik kedua menunjukkan perubahan bilangan Reynolds terhadap tekanan. Nilai Reynolds meningkat dari sekitar 31.382 menjadi 54.356 pada rentang tekanan yang diuji. Kenaikan ini sejalan dengan peningkatan kecepatan jet, karena diameter nozzle dan sifat fluida tidak berubah. Dengan demikian, tekanan yang lebih tinggi menghasilkan aliran dengan pengaruh inersia relatif lebih besar dibandingkan pengaruh viskositas pada skala nozzle.
+
+Grafik ketiga menampilkan fluks momentum tangensial, yaitu hasil kali laju aliran massa dengan komponen kecepatan tangensial jet. Nilainya meningkat dari 1,4239 N pada tekanan 70 kPa menjadi 2,8478 N pada 140 kPa dan 4,2716 N pada 210 kPa. Besaran ini memiliki satuan newton dan bukan torsi. Untuk memperoleh torsi reaksi awal, fluks momentum tangensial dikalikan dengan radius lengan sebesar 0,15 m. Hasilnya adalah 0,21358; 0,42716; dan 0,64075 N m.
+
+Peningkatan fluks momentum tangensial sebesar tiga kali dari tekanan 70 kPa ke 210 kPa dapat dijelaskan dari hubungan matematis model. Kecepatan jet berbanding dengan akar kuadrat tekanan, sementara laju aliran massa juga berbanding dengan akar kuadrat tekanan karena debit berubah dengan hubungan yang sama. Hasil kali kedua besaran tersebut menjadi sebanding dengan tekanan. Oleh karena itu, ketika tekanan dinaikkan tiga kali, fluks momentum tangensial dan torsi reaksi awal juga meningkat sekitar tiga kali.
+
+Grafik keempat menunjukkan pengaruh diameter nozzle terhadap debit total pada tekanan tetap. Ketika diameter nozzle diperbesar, luas penampang bertambah menurut kuadrat diameter. Akibatnya, debit total meningkat meskipun tekanan dan kecepatan jet model dipertahankan tetap. Grafik memperlihatkan kecenderungan kenaikan debit seiring bertambahnya diameter. Pada nilai diameter 2,4; 2,8; dan 3,2 mm, debit yang diperoleh masing-masing sebesar 0,4910; 0,6683; dan 0,8728 m$^3$/jam. Grafik Python dengan demikian memperjelas bahwa diameter nozzle terutama memengaruhi kapasitas aliran, sedangkan tekanan efektif menentukan kecepatan semburan pada asumsi model ini.
+
+% ================================================================
+\subsection{Pengaruh Diameter Nozzle terhadap Debit dan Momentum Aliran}
+
+Setelah pengaruh tekanan dianalisis, pengujian dilanjutkan dengan memvariasikan diameter nozzle pada tekanan efektif tetap 140 kPa. Diameter yang digunakan adalah 2,4; 2,8; dan 3,2 mm. Tekanan, jumlah nozzle, koefisien debit, koefisien kecepatan, dan sifat fluida dipertahankan tetap. Tujuan pengujian ini adalah memisahkan pengaruh geometri nozzle dari pengaruh tekanan.
+
+\begin{table}[H]
+\caption{Hasil variasi diameter nozzle pada tekanan efektif tetap.}
+\label{tab:diameter_results}
+\centering
+\small
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+\textbf{$d$ (mm)} & \textbf{$v_j$ (m/s)} & \textbf{$Q$ (m$^3$/jam)} & \textbf{$\dot{m}$ (kg/s)} & \textbf{$T_0$ (N m)} \\
+\midrule
+2,4 & 15,9109 & 0,4910 & 0,13614 & 0,31384 \\
+2,8 & 15,9109 & 0,6683 & 0,18530 & 0,42716 \\
+3,2 & 15,9109 & 0,8728 & 0,24202 & 0,55793 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Pada tekanan efektif yang sama, kecepatan jet model tetap sebesar 15,9109 m/s untuk seluruh variasi diameter. Hal ini merupakan konsekuensi dari bentuk persamaan Bernoulli yang digunakan, karena kecepatan ditentukan oleh beda tekanan, massa jenis fluida, dan koefisien kecepatan. Diameter nozzle tidak muncul secara langsung dalam persamaan kecepatan tersebut.
+
+Meskipun kecepatan jet tetap, debit total mengalami peningkatan yang jelas. Pada diameter 2,4 mm, debit sebesar 0,4910 m$^3$/jam. Ketika diameter dinaikkan menjadi 2,8 mm, debit bertambah menjadi 0,6683 m$^3$/jam. Pada diameter 3,2 mm, debit mencapai 0,8728 m$^3$/jam. Kenaikan debit dari diameter 2,4 mm ke 3,2 mm sekitar 77,8\%. Hasil ini sesuai dengan hubungan luas penampang lingkaran, yaitu $A=\pi d^2/4$. Karena debit berbanding lurus dengan luas penampang pada kecepatan yang sama, perubahan diameter menghasilkan perubahan debit yang sebanding dengan kuadrat diameter.
+
+Laju aliran massa juga meningkat dari 0,13614 kg/s menjadi 0,24202 kg/s. Peningkatan ini berarti nozzle berdiameter lebih besar mengalirkan massa air yang lebih banyak setiap detik. Karena kecepatan jet dan sudut nozzle tetap, kenaikan laju aliran massa meningkatkan fluks momentum tangensial. Dampaknya terlihat pada torsi reaksi awal, yang meningkat dari 0,31384 N m pada diameter 2,4 mm menjadi 0,55793 N m pada diameter 3,2 mm.
+
+Hasil tersebut menunjukkan bahwa diameter nozzle memengaruhi kapasitas aliran dan besarnya momentum yang dibawa air, meskipun tidak mengubah kecepatan jet dalam pendekatan Bernoulli yang digunakan. Dengan kata lain, nozzle yang lebih besar mengeluarkan volume dan massa air lebih banyak pada kecepatan yang sama. Konsekuensi lanjutannya adalah torsi reaksi awal menjadi lebih besar.
+
+Dalam model rotasi yang memasukkan redaman poros, kecepatan rotasi tunak juga meningkat dari 47,522 rpm menjadi 81,409 rpm pada rentang diameter yang diuji. Kenaikan ini bukan karena kecepatan jet bertambah, melainkan karena debit dan laju aliran massa meningkat sehingga torsi penggerak lebih besar dibandingkan torsi redaman. Jika koefisien redaman poros dianggap nol, persamaan kecepatan sudut tunak ideal menjadi $v_j\cos\beta/R$ dan tidak bergantung pada diameter nozzle. Perbedaan ini menegaskan bahwa pengaruh diameter terhadap kecepatan putar pada model muncul melalui interaksi aliran dengan hambatan rotasi.
+
+% ================================================================
+\subsection{Verifikasi Numerik dan Konsistensi Hasil}
+
+Verifikasi numerik dilakukan untuk memastikan bahwa program menyelesaikan persamaan diferensial sesuai model matematis yang telah diturunkan. Pada kondisi dasar, perubahan kecepatan sudut dihitung dengan metode Runge--Kutta orde empat (RK4), kemudian dibandingkan dengan solusi analitik Persamaan~\eqref{eq:analytic_solution}. Kedua metode menggunakan parameter, kondisi awal, dan interval waktu yang sama.
+
+Dengan langkah waktu 0,001 s dan interval simulasi 1 s, galat absolut maksimum antara hasil RK4 dan solusi analitik tercatat sekitar $3,479\times10^{-11}$ rad/s. Nilai ini sangat kecil sehingga menunjukkan bahwa implementasi RK4 konsisten dengan solusi analitik untuk persamaan diferensial yang digunakan. Hasil ini merupakan verifikasi proses komputasi, bukan bukti bahwa seluruh asumsi fisik model telah sesuai dengan kondisi sprinkler nyata.
+
+Konsistensi perhitungan hidraulik juga diperiksa melalui hubungan antarbesaran. Kecepatan jet harus meningkat menurut akar kuadrat beda tekanan. Pada diameter tetap, debit dan laju aliran massa harus menunjukkan kecenderungan yang sama dengan kecepatan jet. Pada tekanan tetap, debit harus meningkat sebanding dengan kuadrat diameter nozzle. Selain itu, fluks momentum tangensial harus mempunyai satuan newton, sedangkan torsi reaksi diperoleh setelah besaran tersebut dikalikan radius lengan sehingga satuannya menjadi newton meter.
+
+Perbandingan antara Python dan MATLAB dapat digunakan sebagai pemeriksaan silang implementasi apabila kedua program menggunakan persamaan, satuan, nilai koefisien, dan parameter masukan yang sama. Apabila hasil keduanya berbeda, pemeriksaan perlu dilakukan pada konversi satuan, pembagian debit pada nozzle, penggunaan koefisien debit dan koefisien kecepatan, serta penetapan kondisi awal. Kesamaan hasil dua program memperkuat keyakinan bahwa perhitungan telah diterapkan secara konsisten, tetapi tidak menggantikan validasi terhadap data eksperimen.
+
+% ================================================================
+\subsection{Perbandingan dengan Karakteristik Whirling Sprinkler}
+
+Sebagai pemeriksaan orde besaran, hasil model dibandingkan dengan karakteristik umum whirling sprinkler pada sumber [1], yang melaporkan tekanan operasi sekitar 70--210 kPa, kecepatan putaran sekitar 60 rpm, dan debit hingga 1 m$^3$/jam. Pada rentang tekanan yang disimulasikan, model menghasilkan debit sekitar 0,4725--0,8185 m$^3$/jam. Rentang tersebut masih berada di bawah nilai debit maksimum yang dilaporkan dalam sumber. Kecepatan rotasi tunak model berada pada rentang 32,401--93,980 rpm.
+
+Pada kondisi dasar 140 kPa, model menghasilkan debit 0,6683 m$^3$/jam dan kecepatan rotasi 63,568 rpm. Nilai putaran tersebut berada cukup dekat dengan angka sekitar 60 rpm yang disebutkan sebagai karakteristik umum whirling sprinkler. Namun, kedekatan ini tidak boleh ditafsirkan sebagai validasi kuantitatif. Nilai pada sumber merupakan karakteristik umum dan belum tentu berasal dari perangkat dengan diameter nozzle, radius lengan, sudut saluran, serta koefisien hambatan yang sama dengan model penelitian ini.
+
+Oleh karena itu, perbandingan dengan sumber [1] hanya menunjukkan bahwa hasil simulasi masih berada pada orde besaran yang masuk akal untuk studi awal. Untuk menyatakan model telah mewakili perangkat nyata, diperlukan pengukuran pada satu sprinkler yang sama, meliputi tekanan tepat sebelum nozzle, debit total, dimensi nozzle, radius lengan, sudut keluaran, dan kecepatan putar.
+
+% ================================================================
+\subsection{Keterbatasan Model}
+
+Model yang digunakan dalam penelitian ini merupakan model tereduksi yang mengutamakan hubungan antara tekanan efektif dan karakteristik aliran pada nozzle. Persamaan Bernoulli diterapkan dengan menganggap kecepatan hulu relatif kecil, perbedaan elevasi dapat diabaikan, dan tekanan outlet sama dengan tekanan atmosfer. Kehilangan energi dirangkum melalui koefisien kecepatan dan koefisien debit. Pendekatan ini memudahkan analisis, tetapi belum menggambarkan seluruh kehilangan tekanan pada saluran, sambungan, belokan, dan bagian internal sprinkler.
+
+Pembagian debit antara kedua nozzle juga diasumsikan sama. Pada perangkat nyata, ketidaksamaan geometri saluran atau hambatan lokal dapat menyebabkan debit dan tekanan pada kedua lengan berbeda. Selain itu, arah semburan direpresentasikan oleh sudut tetap $\beta$, sedangkan perubahan arah akibat bentuk nozzle, kecepatan putar, dan interaksi fluida belum dihitung secara rinci.
+
+Model ini tidak menyelesaikan medan aliran tiga dimensi, pembentukan dan pecahnya jet menjadi tetesan, distribusi ukuran tetesan, interaksi semprotan dengan udara, maupun pola penyebaran air pada permukaan tanaman. Hambatan rotasi juga direpresentasikan sebagai redaman viskos linear. Pada kondisi sebenarnya, poros dan bantalan dapat memiliki gesekan awal, gesekan Coulomb, serta perubahan hambatan terhadap beban dan kondisi pelumasan.
+
+Pengembangan selanjutnya dapat dilakukan dengan mengukur tekanan tepat sebelum nozzle dan debit pada keluaran sprinkler, kemudian menentukan koefisien nozzle dari data tersebut. Kecepatan putar dapat diukur menggunakan tachometer optik untuk mengkalibrasi parameter hambatan rotasi. Setelah parameter utama diperoleh, hasil pengukuran dapat dibandingkan dengan keluaran model numerik. Jika diperlukan kajian lebih rinci terhadap distribusi kecepatan dan tekanan di dalam saluran, model tereduksi dapat dikembangkan atau dibandingkan dengan simulasi Computational Fluid Dynamics (CFD).
+
+
+\subsection{Alur Pengolahan Data, Visualisasi, dan Verifikasi}
+
+Pengolahan data dilakukan menggunakan Python sebagai perangkat utama untuk menghitung karakteristik hidraulik dan menyelesaikan persamaan diferensial gerak rotasi. Setelah parameter simulasi ditentukan, program menghitung kecepatan semburan berdasarkan persamaan Bernoulli, debit melalui persamaan kontinuitas, laju aliran massa, bilangan Reynolds, serta fluks momentum tangensial. Besaran-besaran tersebut selanjutnya digunakan untuk menentukan torsi reaksi dan respons kecepatan sudut sprinkler.
+
+Verifikasi model dilakukan melalui tiga pemeriksaan. Pertama, hasil integrasi numerik menggunakan metode Runge--Kutta orde empat (RK4) dibandingkan dengan solusi analitik Persamaan~\eqref{eq:analytic_solution} pada kondisi awal dan parameter yang sama. Perbandingan ini digunakan untuk menilai ketelitian implementasi penyelesaian persamaan diferensial. Kedua, perhitungan utama dijalankan kembali menggunakan MATLAB dengan parameter, persamaan, dan kondisi awal yang sama. Hasil kedua program dibandingkan berdasarkan kecepatan jet, debit total, laju aliran massa, bilangan Reynolds, torsi reaksi awal, dan kecepatan sudut tunak. Ketiga, dilakukan pemeriksaan konsistensi fisika, yaitu debit total harus sama dengan jumlah debit seluruh nozzle, kenaikan tekanan harus meningkatkan kecepatan jet dan debit pada geometri tetap, serta kenaikan diameter harus meningkatkan debit pada tekanan tetap dalam model yang digunakan.
+
+
+% ================================================================
+\section{Kaitan Instrumentasi}
+% ================================================================
+
+Walaupun penelitian ini dilaksanakan melalui simulasi perangkat lunak tanpa pembuatan hardware, besaran yang digunakan pada model dapat dikaitkan dengan sistem pengukuran. Tekanan efektif nozzle dapat diukur menggunakan pressure transducer, debit total menggunakan flow meter, dan kecepatan rotasi menggunakan tachometer optik. Data tersebut dapat digunakan untuk mengidentifikasi koefisien debit, koefisien kecepatan, dan hambatan rotasi.
+
+Rantai pengukuran konseptual yang diusulkan adalah:
+\begin{enumerate}[label=\arabic*.]
+    \item Pressure transducer mengukur tekanan sebelum nozzle dalam satuan Pa atau kPa.
+    \item Flow meter mengukur debit total dalam m$^3$/s atau L/min.
+    \item Tachometer optik mengukur kecepatan putaran kepala sprinkler dalam rpm.
+    \item Data pengukuran dibandingkan dengan keluaran model Python untuk evaluasi kesesuaian.
+\end{enumerate}
+
+Pengukuran nyata tidak dilakukan dalam tugas simulasi ini. Oleh karena itu, sensor tersebut merupakan usulan instrumentasi untuk validasi lanjutan, bukan perangkat yang telah digunakan dalam penelitian.
+
+% ================================================================
+\section{Kesimpulan}
+% ================================================================
+
+Berdasarkan pemodelan dan simulasi numerik yang dilakukan, dapat disimpulkan bahwa:
+\begin{enumerate}[label=\arabic*.]
+    \item Karakteristik aliran pada reaction sprinkler dapat dianalisis menggunakan persamaan Bernoulli dan kontinuitas. Tekanan efektif nozzle menentukan kecepatan semburan, sedangkan diameter nozzle menentukan luas penampang dan berpengaruh terhadap debit total.
+    \item Laju aliran massa dan komponen tangensial kecepatan jet menentukan fluks momentum sudut air. Berdasarkan neraca momentum sudut, perubahan momentum sudut aliran menghasilkan torsi reaksi pada kepala sprinkler.
+    \item Pada parameter dasar asumsi, tekanan 140 kPa dan diameter nozzle 2,8 mm menghasilkan kecepatan jet sekitar 15,91 m/s, debit total sekitar 0,668 m3 per jam, dan torsi reaksi awal sekitar 0,427 N m.
+    \item Variasi tekanan dari 70 hingga 210 kPa meningkatkan kecepatan jet, debit, torsi reaksi awal, dan kecepatan putar tunak pada model yang digunakan. Variasi diameter nozzle pada tekanan tetap meningkatkan debit dan torsi reaksi karena luas penampang bertambah.
+    \item Hasil RK4 konsisten dengan solusi analitik untuk persamaan diferensial yang digunakan. Namun, kesesuaian numerik tersebut merupakan verifikasi matematis dan belum membuktikan validitas model terhadap sprinkler nyata.
+    \item Validasi fisik lebih lanjut memerlukan data terukur mengenai tekanan, debit, geometri nozzle, radius lengan, sudut semburan, kecepatan rotasi, dan hambatan poros dari satu perangkat sprinkler yang sama.
+\end{enumerate}
+
+% ================================================================
+% DAFTAR PUSTAKA
+% ================================================================
+\begin{adjustwidth}{-\extralength}{0cm}
+\reftitle{Daftar Pustaka}
+\begin{thebibliography}{999}
+
+\bibitem[Direktorat Pembinaan SMK (2013)]{irigasi}
+Direktorat Pembinaan Sekolah Menengah Kejuruan. \textit{Buku Teks Bahan Ajar Siswa: Irigasi dan Drainase Kelas XI Semester 4}; Direktorat Jenderal Pendidikan Dasar dan Menengah, Kementerian Pendidikan dan Kebudayaan: Jakarta, Indonesia, 2013; khususnya hlm. 236.
+
+\bibitem[Liu et al. (2022)]{liu2022}
+Liu, J.; Li, H.; Zhang, Q.; Li, Y. Space flow channel design of rotary sprinkler and hydraulic performance experiments at low pressure. \textit{Transactions of the Chinese Society of Agricultural Engineering} \textbf{2022}, \textit{38}(5), 65--71. https://doi.org/10.11975/j.issn.1002-6819.2022.05.008.
+
+\bibitem[Wang et al. (2022)]{wang2022}
+Wang, H.; Wang, H.; Zhang, Y. The effect of spray-sprinkler design parameters on energy consumption using computational fluid dynamics. \textit{Journal of Irrigation and Drainage Engineering} \textbf{2022}, \textit{148}(7). https://doi.org/10.1061/(ASCE)IR.1943-4774.0001683.
+
+\bibitem[Çengel and Cimbala (2014)]{cengel}
+Çengel, Y.A.; Cimbala, J.M. \textit{Fluid Mechanics: Fundamentals and Applications}, 3rd ed.; McGraw-Hill Education: New York, NY, USA, 2014.
+
+\bibitem[Jenkins (2004)]{jenkins}
+Jenkins, A. An elementary treatment of the reverse sprinkler. \textit{American Journal of Physics} \textbf{2004}, \textit{72}(10), 1276--1282. https://doi.org/10.1119/1.1761063.
+
+\end{thebibliography}
+\end{adjustwidth}
+
+\end{document}
